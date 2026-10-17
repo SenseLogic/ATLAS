@@ -841,6 +841,127 @@ module.exports = class Atlas extends Plugin
 
         this.titleElementByContentElementMap = {};
 
+        let plugin = this;
+
+        // Double line: a block <hr> that copies the theme's own <hr> margins,
+        // so its vertical footprint matches a "---" separator
+        function createDoubleSeparatorElement()
+        {
+            let hrElement = document.createElement( 'hr' );
+            hrElement.setAttribute( 'class', 'atlas-double-separator' );
+
+            let referenceHrElement = document.querySelector( '.markdown-preview-view hr, .cm-content hr' );
+            let referenceStyle = referenceHrElement ? getComputedStyle( referenceHrElement ) : null;
+
+            hrElement.style.border = 'none';
+            hrElement.style.borderTop = '2px solid #DBDBDC';
+            hrElement.style.borderBottom = '2px solid #DBDBDC';
+            hrElement.style.height = '3px';
+            hrElement.style.background = 'none';
+            hrElement.style.boxSizing = 'content-box';
+            hrElement.style.display = 'block';
+            hrElement.style.marginTop = '-1rem';
+            hrElement.style.marginBottom = '-1rem';
+
+            return hrElement;
+        }
+
+        // Reading view only: "===" paragraphs become the double line (source mode never renders this)
+        this.registerMarkdownPostProcessor(
+            ( element, context ) =>
+            {
+                let viewElement = element.closest( '.markdown-preview-view' );
+
+                if ( !viewElement )
+                {
+                    return;
+                }
+
+                for ( let paragraphElement of element.querySelectorAll( 'p' ) )
+                {
+                    if ( paragraphElement.textContent.replace( /\s+/g, '' ) === '===' )
+                    {
+                        paragraphElement.replaceWith( createDoubleSeparatorElement() );
+                    }
+                }
+            }
+            );
+
+        let { Decoration, WidgetType, ViewPlugin } = require( '@codemirror/view' );
+        let { RangeSetBuilder } = require( '@codemirror/state' );
+
+        class ThickSeparatorWidget
+            extends WidgetType
+        {
+            toDOM()
+            {
+                return createDoubleSeparatorElement();
+            }
+
+            ignoreEvent()
+            {
+                return false;
+            }
+        }
+
+        let thickSeparatorDecoration = Decoration.replace( { widget : new ThickSeparatorWidget() } );
+
+        // Live Preview only, and only on lines the cursor is not currently on
+        function buildThickSeparatorDecorations( view )
+        {
+            let builder = new RangeSetBuilder();
+
+            if ( !view.dom.closest( '.is-live-preview' ) )
+            {
+                return builder.finish();
+            }
+
+            let selection = view.state.selection.main;
+
+            for ( let { from, to } of view.visibleRanges )
+            {
+                for ( let position = from; position <= to; )
+                {
+                    let line = view.state.doc.lineAt( position );
+                    let cursorOnLine = selection.from <= line.to && selection.to >= line.from;
+
+                    if ( line.text.trim() === '===' && !cursorOnLine )
+                    {
+                        builder.add( line.from, line.to, thickSeparatorDecoration );
+                    }
+
+                    position = line.to + 1;
+                }
+            }
+
+            return builder.finish();
+        }
+
+        this.registerEditorExtension(
+            ViewPlugin.fromClass(
+                class
+                {
+                    constructor( view )
+                    {
+                        this.decorations = buildThickSeparatorDecorations( view );
+                    }
+
+                    update( update )
+                    {
+                        if ( update.docChanged
+                             || update.viewportChanged
+                             || update.selectionSet )
+                        {
+                            this.decorations = buildThickSeparatorDecorations( update.view );
+                        }
+                    }
+                },
+                {
+                    decorations : instance => instance.decorations
+                }
+                )
+            );
+
         this.registerEvent(
             this.app.workspace.on(
                 'file-menu',

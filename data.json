@@ -1,0 +1,12 @@
+{
+  "parentLinkBackgroundColor": "#FAFAFA",
+  "parentLinkTranslation": "-2rem",
+  "parentLinkPadding": "0.5rem",
+  "parentLinkHeight": "1rem",
+  "parentLinkFontSize": "0.8rem",
+  "parentLinkGap": "0.5rem",
+  "childLinkFontSize": "1rem",
+  "childLinkGap": "1rem",
+  "updateInterval": "250",
+  "sortOrder": "ascendingName"
+}
