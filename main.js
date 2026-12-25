@@ -330,6 +330,32 @@ module.exports = class Atlas extends Plugin
 
     // ~~
 
+    openFolder(
+        vaultFolderPath
+        )
+    {
+        let vaultBasePath = this.app.vault.adapter.getBasePath();
+        let folderPath = path.normalize( path.join( vaultBasePath, vaultFolderPath ) );
+        let command;
+
+        if ( process.platform === 'win32' )
+        {
+            command = `explorer "${ folderPath }"`;
+        }
+        else if ( process.platform === 'darwin' )
+        {
+            command = `open "${ folderPath }"`;
+        }
+        else
+        {
+            command = `xdg-open "${ folderPath }"`;
+        }
+
+        exec( command );
+    }
+
+    // ~~
+
     async openNoteFolder(
         file
         )
@@ -337,24 +363,24 @@ module.exports = class Atlas extends Plugin
         if ( file !== null
              && file.parent !== null )
         {
-            let vaultBasePath = this.app.vault.adapter.getBasePath();
-            let folderPath = path.normalize( path.join( vaultBasePath, file.parent.path ) );
-            let command;
+            this.openFolder( file.parent.path );
+        }
+    }
 
-            if ( process.platform === 'win32' )
-            {
-                command = `explorer "${ folderPath }"`;
-            }
-            else if ( process.platform === 'darwin' )
-            {
-                command = `open "${ folderPath }"`;
-            }
-            else
-            {
-                command = `xdg-open "${ folderPath }"`;
-            }
+    // ~~
 
-            exec( command );
+    async openNoteDataFolder(
+        file
+        )
+    {
+        if ( file !== null )
+        {
+            let dataFolder = this.app.vault.getAbstractFileByPath( file.path.slice( 0, -3 ) );
+
+            if ( dataFolder instanceof TFolder )
+            {
+                this.openFolder( dataFolder.path );
+            }
         }
     }
 
@@ -641,7 +667,7 @@ module.exports = class Atlas extends Plugin
                                 parentFileListElement.appendChild( buttonElement );
 
                                 buttonElement = document.createElement( 'div' );
-                                buttonElement.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-folder"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M22 6H12"/></svg>';
+                                buttonElement.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-file-text"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>';
 
                                 svgElement = buttonElement.querySelector( 'svg' );
                                 svgElement.style.height = this.settings.parentLinkFontSize;
@@ -653,6 +679,24 @@ module.exports = class Atlas extends Plugin
                                     () =>
                                     {
                                         this.openNoteFolder( activeFile );
+                                    }
+                                    );
+
+                                parentFileListElement.appendChild( buttonElement );
+
+                                buttonElement = document.createElement( 'div' );
+                                buttonElement.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon lucide-folder"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M22 6H12"/></svg>';
+
+                                svgElement = buttonElement.querySelector( 'svg' );
+                                svgElement.style.height = this.settings.parentLinkFontSize;
+                                svgElement.style.width = this.settings.parentLinkFontSize;
+
+                                this.registerDomEvent(
+                                    buttonElement,
+                                    'click',
+                                    () =>
+                                    {
+                                        this.openNoteDataFolder( activeFile );
                                     }
                                     );
 
